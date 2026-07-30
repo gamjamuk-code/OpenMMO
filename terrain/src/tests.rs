@@ -52,8 +52,11 @@ fn region_x_wraps_across_baked_file_range() {
 fn heightmap_path_positive() {
     let p = coords::heightmap_path(Path::new("terrain"), 5, 3);
     assert_eq!(
-        p.to_str().unwrap(),
-        "terrain/height/r+00_+00/h_+0005_+0003.bin"
+        p,
+        Path::new("terrain")
+            .join("height")
+            .join("r+00_+00")
+            .join("h_+0005_+0003.bin")
     );
 }
 
@@ -61,15 +64,24 @@ fn heightmap_path_positive() {
 fn heightmap_path_negative() {
     let p = coords::heightmap_path(Path::new("terrain"), -5, -20);
     assert_eq!(
-        p.to_str().unwrap(),
-        "terrain/height/r-01_-02/h_-0005_-0020.bin"
+        p,
+        Path::new("terrain")
+            .join("height")
+            .join("r-01_-02")
+            .join("h_-0005_-0020.bin")
     );
 }
 
 #[test]
 fn splatmap_path_format() {
     let p = coords::splatmap_path(Path::new("t"), 0, 0);
-    assert_eq!(p.to_str().unwrap(), "t/splat/r+00_+00/s_+0000_+0000.bin");
+    assert_eq!(
+        p,
+        Path::new("t")
+            .join("splat")
+            .join("r+00_+00")
+            .join("s_+0000_+0000.bin")
+    );
 }
 
 #[test]

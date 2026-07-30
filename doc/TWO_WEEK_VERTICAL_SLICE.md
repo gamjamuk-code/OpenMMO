@@ -64,3 +64,18 @@ LLM과 외부 네트워크가 없어도 전체 흐름이 동작해야 한다.
 
 LFS 바이너리는 2일차 블로커가 아니다. 컴파일과 테스트를 우선 복구하고, 실제
 플레이 검증 전까지 플레이스홀더 에셋팩을 준비한다.
+
+## 2일차 결과
+
+- Rust `1.97.1`, Cargo, rustfmt와 clippy를 설치했다.
+- `wasm32-unknown-unknown` target을 설치했다.
+- Visual Studio 2022 C++ workload와 Windows SDK를 설치했다.
+- `wasm-pack 0.15.0`을 설치했다.
+- `npm ci`로 프런트엔드 의존성을 설치했다.
+- `cargo check --workspace --locked` 기준선을 통과했다.
+- Windows 비호환 `rm -rf`를 `tools/clean-wasm.mjs`로 교체했다.
+- `npm.cmd run build:wasm`으로 브라우저 WASM 생성을 확인했다.
+- `game-core` workspace crate와 솔로 설정 검증 골격을 추가했다.
+- npm이 보고한 high severity 취약점 12건은 자동 수정하지 않고 후속 감사로 남겼다.
+
+2일차 검수 승인 전에는 3일차 OAuth 및 솔로 세션 구현을 시작하지 않는다.

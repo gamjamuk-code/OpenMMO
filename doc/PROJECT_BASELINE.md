@@ -20,6 +20,7 @@
 | 경로 | 역할 |
 |---|---|
 | `client/` | Svelte, Three.js/Threlte, WebGPU 기반 브라우저 클라이언트 |
+| `game-core/` | 네트워크와 UI에서 분리된 작은모험 게임 규칙 |
 | `server/` | Rust 권위 서버, 게임 상태, WebSocket 및 REST API |
 | `shared/` | 프로토콜, 공용 타입, 경로 탐색, 월드 생성, 브라우저용 WASM |
 | `agent-client/` | Rust 기반 NPC 및 LLM 에이전트 클라이언트 |
@@ -30,9 +31,10 @@
 | `tools/` | 데이터 변환, 에셋 처리, 지형 생성 및 배포 도구 |
 | `doc/` | 설계, 운영 및 에셋 출처 문서 |
 
-Cargo workspace 멤버는 다음 다섯 개다.
+Cargo workspace 멤버는 다음 여섯 개다.
 
 - `agent-client`
+- `game-core`
 - `server`
 - `shared`
 - `terrain`
@@ -45,36 +47,31 @@ Cargo workspace 멤버는 다음 다섯 개다.
 | Node.js | `v24.15.0` |
 | npm | `11.12.1`, PowerShell에서는 `npm.cmd` 사용 필요 |
 | Git LFS | `3.7.1` |
-| Rust/Cargo | 설치되지 않았거나 PATH에서 발견되지 않음 |
-| `wasm32-unknown-unknown` | Rust 미설치로 확인 불가 |
-| `wasm-pack` | 설치되지 않았거나 PATH에서 발견되지 않음 |
-| 프런트엔드 의존성 | `client/node_modules` 없음 |
+| Rust | `1.97.1`, `rust-toolchain.toml`로 고정 |
+| Cargo | `1.97.1` |
+| `wasm32-unknown-unknown` | 설치됨 |
+| `wasm-pack` | `0.15.0` |
+| MSVC | Visual Studio 2022 C++ workload, MSVC `14.44.35207` |
+| Windows SDK | `10.0.26100.0` |
+| 프런트엔드 의존성 | `npm ci` 완료 |
 
-저장소는 Rust 버전과 `wasm-pack` 버전을 파일로 고정하지 않는다. CI는 stable
-Rust, Node 22, `wasm32-unknown-unknown`, `wasm-pack`을 사용한다.
+CI는 Node 22를 사용한다. 로컬 Node 24는 현재 lockfile의 engine 조건을
+충족한다. `wasm-pack` 버전은 이 문서의 개발 기준으로 `0.15.0`을 사용한다.
 
 ## 검증 결과
 
-다음 Rust 명령은 실행 파일이 없어 시작하지 못했다.
+2일차 환경 구성 후 다음 Rust 기준선이 통과했다.
 
 ```powershell
 cargo check --workspace --locked
-cargo test --workspace --locked --no-run
 Push-Location shared
 wasm-pack build --locked --target web --out-dir ../client/src/lib/wasm
 Pop-Location
 ```
 
-프런트엔드는 Node와 lockfile을 읽을 수 있지만 의존성이 설치되지 않았다.
-
-```powershell
-Set-Location client
-npm.cmd --version
-npm.cmd ls --depth=0
-```
-
-`npm.cmd ls --depth=0`은 선언된 의존성이 모두 없다고 보고한다. `npm ci`와
-검사 명령은 기준선 조사에서 작업 트리를 변경하지 않기 위해 실행하지 않았다.
+프런트엔드 의존성 설치와 lint가 통과했다. WASM 생성 전 `npm.cmd run check`는
+WASM 모듈 부재로 10개 오류를 냈고, `npm.cmd run build:wasm` 성공 후 재검증
+대상으로 전환됐다.
 
 공식 CI의 클라이언트 검증 순서는 다음과 같다.
 
@@ -87,8 +84,8 @@ npm run lint
 npm run format:check
 ```
 
-Windows에서는 `package.json`의 `rm -rf src/lib/wasm`이 기본 npm 셸과
-호환되지 않을 수 있다. 개발 환경 구성 시 교차 플랫폼 삭제 방식으로 바꿔야 한다.
+Windows와 Unix에서 동일하게 동작하도록 WASM 출력 삭제를
+`tools/clean-wasm.mjs`가 담당한다.
 
 ## Git LFS와 에셋
 
@@ -133,15 +130,11 @@ Git LFS 대상은 168개, 선언 용량은 1,013,219,737바이트다. 현재 168
 에셋은 `approved`, `prototype-only`, `blocked`로 분류하고 `approved`만 배포
 빌드에 포함한다.
 
-## 2일차 이전 블로커
+## 남은 개발 블로커
 
-1. stable Rust와 Cargo 설치
-2. `wasm32-unknown-unknown` target 설치
-3. `wasm-pack` 설치
-4. Rust와 `wasm-pack` 버전 고정 정책 결정
-5. `npm ci`로 프런트엔드 의존성 설치
-6. Windows 비호환 `rm -rf` 스크립트 교체
-7. LFS 없이도 실행 가능한 플레이스홀더 에셋 정책 확정
+1. LFS 없이도 실행 가능한 플레이스홀더 에셋 정책 확정
+2. npm이 보고한 high severity 취약점 12건의 영향 분석
+3. 출처와 라이선스가 불명확한 런타임 에셋 교체
 
 ## 권장 기준선 명령
 
