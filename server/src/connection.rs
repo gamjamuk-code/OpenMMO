@@ -34,6 +34,7 @@ pub struct AuthContext {
     /// logins are rejected until it is configured.
     pub google: Option<GoogleAuthVerifier>,
     pub npc_token: String,
+    pub allow_local_auth: bool,
     /// Google account emails allowed to call REST write endpoints.
     pub admin_emails: Vec<String>,
 }
@@ -49,6 +50,10 @@ impl AuthContext {
                     .any(|a| a.eq_ignore_ascii_case(email))
             })
     }
+}
+
+fn local_auth_allowed(auth_ctx: &AuthContext, client_ip: IpAddr) -> bool {
+    auth_ctx.allow_local_auth && client_ip.is_loopback()
 }
 
 /// Constant-time equality so the NPC token can't be probed byte by byte.
@@ -641,7 +646,9 @@ async fn handle_client_message(
 
     if matches!(
         client_msg,
-        ClientMessage::Authenticate { .. } | ClientMessage::AuthenticateNpc { .. }
+        ClientMessage::Authenticate { .. }
+            | ClientMessage::AuthenticateLocal { .. }
+            | ClientMessage::AuthenticateNpc { .. }
     ) && state.account_name.is_some()
     {
         warn!("Client is already authenticated");
@@ -694,6 +701,76 @@ async fn handle_client_message(
             info!("Google sub '{}' -> account '{}'", claims.sub, account_name);
 
             state.admin_eligible = auth_ctx.is_admin(&claims);
+            return Ok(finish_auth(auth_service, state, account_name, false));
+        }
+
+        ClientMessage::AuthenticateLocal { profile_id } => {
+            if !local_auth_allowed(auth_ctx, state.client_ip) {
+                warn!(
+                    "Local auth rejected for {}: feature disabled or connection is not loopback",
+                    state.client_ip
+                );
+                return Ok(vec![ServerMessage::AuthError {
+                    message: "Local play is available only on this computer".to_string(),
+                }]);
+            }
+
+            let account_name = match auth_service.login_local(&profile_id) {
+                Ok(name) => name,
+                Err(err) => {
+                    warn!("Local login failed for {:?}: {}", profile_id, err);
+                    return Ok(vec![ServerMessage::AuthError {
+                        message: err.client_message().to_string(),
+                    }]);
+                }
+            };
+
+            let has_character = match auth_service.list_characters(&account_name) {
+                Ok(characters) => !characters.is_empty(),
+                Err(err) => {
+                    return Ok(vec![ServerMessage::AuthError {
+                        message: err.client_message().to_string(),
+                    }]);
+                }
+            };
+            if !has_character {
+                let class = CharacterClass::Knight;
+                let gender = onlinerpg_shared::Gender::Male;
+                let attributes = roll_character_attributes(&class, gender);
+                let max_hp = default_character_max_hp(&attributes, &class);
+                let mut character_name = "Adventurer".to_string();
+                if auth_service
+                    .create_character(
+                        &account_name,
+                        &character_name,
+                        &attributes,
+                        max_hp,
+                        class.clone(),
+                        gender,
+                    )
+                    .is_err()
+                {
+                    character_name = format!(
+                        "Adventurer_{}",
+                        &uuid::Uuid::new_v4().simple().to_string()[..6]
+                    );
+                    if let Err(err) = auth_service.create_character(
+                        &account_name,
+                        &character_name,
+                        &attributes,
+                        max_hp,
+                        class,
+                        gender,
+                    ) {
+                        warn!("Failed to create local starter character: {}", err);
+                        return Ok(vec![ServerMessage::AuthError {
+                            message: err.client_message().to_string(),
+                        }]);
+                    }
+                }
+            }
+
+            info!("Local profile '{}' authenticated", account_name);
             return Ok(finish_auth(auth_service, state, account_name, false));
         }
 
@@ -1559,6 +1636,23 @@ mod tests {
         assert!(!token_matches("secret-token", "secret-tokeN"));
         assert!(!token_matches("secret", "secret-token"));
         assert!(!token_matches("", "secret-token"));
+    }
+
+    #[test]
+    fn local_auth_requires_opt_in_and_loopback() {
+        let mut auth_ctx = AuthContext {
+            google: None,
+            npc_token: "test-token".to_string(),
+            allow_local_auth: false,
+            admin_emails: vec![],
+        };
+        assert!(!local_auth_allowed(&auth_ctx, Ipv4Addr::LOCALHOST.into()));
+        auth_ctx.allow_local_auth = true;
+        assert!(local_auth_allowed(&auth_ctx, Ipv4Addr::LOCALHOST.into()));
+        assert!(!local_auth_allowed(
+            &auth_ctx,
+            Ipv4Addr::new(192, 0, 2, 10).into()
+        ));
     }
 
     #[test]

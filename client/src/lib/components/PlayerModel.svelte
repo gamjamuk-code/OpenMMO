@@ -632,6 +632,12 @@
       const { clonedScene: cloned, modelRoot: newModelRoot } =
         createCharacterModelRoot(activeGltf.scene)
 
+      if (activeGltf.userData?.placeholderAsset) {
+        clonedScene = cloned
+        modelRoot = newModelRoot
+        return
+      }
+
       // Plant the soles on the floor. Measured once here in the bind pose
       // (deterministic, both feet down) instead of on the first animation
       // frame — that earlier approach sampled a randomly-picked idle clip, so

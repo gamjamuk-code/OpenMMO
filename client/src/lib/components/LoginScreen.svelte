@@ -10,14 +10,20 @@
       serverUrl: string,
       googleIdToken: string
     ) => Promise<{ ok: boolean; message?: string }>
+    onLocalLogin: (
+      serverUrl: string,
+      profileId: string
+    ) => Promise<{ ok: boolean; message?: string }>
     kickedMessage?: string
   }
 
-  let { onLogin, kickedMessage }: Props = $props()
+  let { onLogin, onLocalLogin, kickedMessage }: Props = $props()
 
   let isConnecting = $state(false)
   let errorMessage = $state('')
   let buttonContainer = $state<HTMLDivElement | null>(null)
+  const localPlayEnabled =
+    import.meta.env.DEV || import.meta.env.VITE_LOCAL_PLAY === '1'
 
   function loadGsiScript(): Promise<void> {
     if (window.google?.accounts?.id) return Promise.resolve()
@@ -57,10 +63,28 @@
     }
   }
 
+  async function handleLocalStart() {
+    errorMessage = ''
+    isConnecting = true
+    try {
+      const result = await onLocalLogin(getDefaultServerUrl(), 'solo')
+      if (!result.ok) {
+        errorMessage = result.message ?? 'Failed to start local game'
+      }
+    } catch (e) {
+      errorMessage =
+        e instanceof Error ? e.message : 'Failed to start local game'
+    } finally {
+      isConnecting = false
+    }
+  }
+
   onMount(async () => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
     if (!clientId) {
-      errorMessage = 'VITE_GOOGLE_CLIENT_ID is not configured'
+      if (!localPlayEnabled) {
+        errorMessage = 'VITE_GOOGLE_CLIENT_ID is not configured'
+      }
       return
     }
 
@@ -148,6 +172,19 @@
 
       {#if errorMessage}
         <div class="error-message">{errorMessage}</div>
+      {/if}
+
+      {#if localPlayEnabled}
+        <button
+          class="local-play-button"
+          disabled={isConnecting}
+          onclick={handleLocalStart}
+        >
+          {isConnecting ? 'Starting...' : '작은모험 시작'}
+        </button>
+        <div class="local-play-note">
+          로그인 없이 이 컴퓨터에서 바로 시작합니다
+        </div>
       {/if}
 
       <div class="google-signin" class:connecting={isConnecting}>
@@ -245,6 +282,31 @@
     align-items: center;
     gap: 12px;
     min-height: 44px;
+  }
+
+  .local-play-button {
+    width: 100%;
+    min-height: 52px;
+    border: 1px solid #f6c453;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #d99b32, #a9681d);
+    color: #fff8df;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(217, 155, 50, 0.28);
+  }
+
+  .local-play-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+
+  .local-play-note {
+    margin: 10px 0 20px;
+    color: #a0aec0;
+    font-size: 12px;
+    text-align: center;
   }
 
   .google-signin.connecting {

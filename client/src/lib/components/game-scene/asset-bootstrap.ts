@@ -45,20 +45,25 @@ export async function bootstrapSceneAssets(
     return heightManager.loadHeightmap(x, z).catch(() => {})
   })
 
-  const splatPromise = loadSplatLayers()
+  const localPlayMode = import.meta.env.VITE_LOCAL_PLAY === '1'
+  const splatPromise = localPlayMode ? Promise.resolve() : loadSplatLayers()
   // Await flower texture loading only when grass is enabled. On mobile the
   // grass layer is skipped entirely to avoid WebGPU memory spikes.
-  const grassAssetsPromise = graphicsPreset.enableGrassLayer
-    ? loadFlowerColorTexture()
-    : Promise.resolve()
-  const housingTexturesPromise = initHousingTextures()
+  const grassAssetsPromise =
+    graphicsPreset.enableGrassLayer && !localPlayMode
+      ? loadFlowerColorTexture()
+      : Promise.resolve()
+  const housingTexturesPromise = localPlayMode
+    ? Promise.resolve()
+    : initHousingTextures()
   // Pre-load housing chunks around the player in parallel with other assets
   // so house geometry is built before the loading screen is dismissed.
-  const housingChunksPromise = playerPosition
-    ? housingLayerRef?.preloadChunks(playerPosition.x, playerPosition.z)
-    : Promise.resolve()
+  const housingChunksPromise =
+    playerPosition && !localPlayMode
+      ? housingLayerRef?.preloadChunks(playerPosition.x, playerPosition.z)
+      : Promise.resolve()
 
-  await Promise.all([
+  await Promise.allSettled([
     splatPromise,
     grassAssetsPromise,
     housingTexturesPromise,

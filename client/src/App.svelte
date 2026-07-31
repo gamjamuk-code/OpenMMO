@@ -136,6 +136,30 @@
     return result
   }
 
+  async function handleLocalLogin(
+    url: string,
+    profileId: string
+  ): Promise<{ ok: boolean; message?: string }> {
+    kickedMessage = ''
+    const result = await networkManager.requestLocalAuthentication(
+      url,
+      profileId
+    )
+    if (!result.ok) return result
+
+    const characters = result.characters ?? []
+    const starter = characters[0]
+    if (!starter) {
+      return { ok: false, message: 'Local starter character was not created' }
+    }
+
+    serverUrl = url
+    accountName = result.accountName ?? ''
+    accountCharacters = characters
+    selectedCharacterId = starter.id
+    return handleStartGame(starter.id)
+  }
+
   async function handleCreateCharacter(
     characterName: string,
     characterClass: CharacterClass,
@@ -391,7 +415,11 @@
       onCancel={handleCancelCreateCharacter}
     />
   {:else}
-    <LoginScreen onLogin={handleLogin} {kickedMessage} />
+    <LoginScreen
+      onLogin={handleLogin}
+      onLocalLogin={handleLocalLogin}
+      {kickedMessage}
+    />
   {/if}
 
   {#if screen !== 'game'}

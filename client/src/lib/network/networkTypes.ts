@@ -106,6 +106,7 @@ export type ClientMessage =
         google_id_token: string
       }
     }
+  | { AuthenticateLocal: { profile_id: string } }
   | {
       CreateCharacter: {
         character_name: string

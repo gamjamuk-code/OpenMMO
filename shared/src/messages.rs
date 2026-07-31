@@ -116,6 +116,11 @@ pub enum ClientMessage {
     Authenticate {
         google_id_token: String,
     },
+    /// Local single-player login. Servers accept this only when explicitly
+    /// enabled and the connection originates from loopback.
+    AuthenticateLocal {
+        profile_id: String,
+    },
     /// Headless bot login, gated by the server's shared NPC token. The
     /// account is auto-created on first use.
     AuthenticateNpc {

@@ -68,6 +68,7 @@ class NetworkManager {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private lastServerUrl: string = ''
   private lastCharacterId: number | null = null
+  private localProfileId: string | null = null
   private wasmReady = false
   /// Reset per socket: the handshake is per connection, not per session.
   private handshakeSent = false
@@ -257,11 +258,10 @@ class NetworkManager {
       monsterManager.reset()
       remotePlayerManager.reset()
       this.connect()
-      const googleIdToken = getApiAuthToken()
-      if (googleIdToken && this.lastCharacterId) {
+      if (this.hasStoredCredentials() && this.lastCharacterId) {
         const opened = await this.waitForSocketOpen(5000)
         if (opened) {
-          this.authenticateWithGoogle(googleIdToken)
+          this.authenticateStored()
           let unsubSuccess = () => {}
           let unsubError = () => {}
           const cleanup = () => {
@@ -656,6 +656,7 @@ class NetworkManager {
   }
 
   private authenticateWithGoogle(googleIdToken: string): boolean {
+    this.localProfileId = null
     setApiAuthToken(googleIdToken)
 
     return this.sendAndSerialize({
@@ -663,10 +664,31 @@ class NetworkManager {
     })
   }
 
+  private authenticateWithLocal(profileId: string): boolean {
+    this.localProfileId = profileId
+    setApiAuthToken(null)
+    return this.sendAndSerialize({
+      AuthenticateLocal: { profile_id: profileId },
+    })
+  }
+
+  private hasStoredCredentials(): boolean {
+    return this.localProfileId !== null || getApiAuthToken() !== null
+  }
+
+  private authenticateStored(): boolean {
+    if (this.localProfileId) {
+      return this.authenticateWithLocal(this.localProfileId)
+    }
+    const googleIdToken = getApiAuthToken()
+    return googleIdToken ? this.authenticateWithGoogle(googleIdToken) : false
+  }
+
   /// Drop cached credentials so a later reconnect can't re-auth as this user.
   /// Call on logout/kick, not on transient disconnects (which must reconnect).
   clearSession() {
     this.lastCharacterId = null
+    this.localProfileId = null
     setApiAuthToken(null)
   }
 
@@ -706,6 +728,48 @@ class NetworkManager {
         )
         return {
           send: () => this.authenticateWithGoogle(googleIdToken),
+          notSentResult: { ok: false, message: 'Socket is not connected' },
+        }
+      }
+    )
+  }
+
+  async requestLocalAuthentication(
+    serverUrl: string,
+    profileId: string
+  ): Promise<{
+    ok: boolean
+    message?: string
+    accountName?: string
+    characters?: AccountCharacter[]
+  }> {
+    await this.ensureWasm()
+    this.connect(serverUrl)
+    const opened = await this.waitForSocketOpen(5000)
+    if (!opened) {
+      return { ok: false, message: 'Failed to connect to local game' }
+    }
+
+    return this.requestWithTimeout(
+      8000,
+      'Local game login timed out',
+      (settle, onCleanup) => {
+        onCleanup(
+          this.authSuccess.on((payload) => {
+            settle({
+              ok: true,
+              accountName: payload.accountName,
+              characters: payload.characters,
+            })
+          })
+        )
+        onCleanup(
+          this.authError.on((message) => {
+            settle({ ok: false, message })
+          })
+        )
+        return {
+          send: () => this.authenticateWithLocal(profileId),
           notSentResult: { ok: false, message: 'Socket is not connected' },
         }
       }
@@ -909,9 +973,8 @@ class NetworkManager {
     this.resetAllState()
 
     const serverUrl = this.lastServerUrl
-    const googleIdToken = getApiAuthToken()
     const characterId = this.lastCharacterId
-    if (!serverUrl || !googleIdToken || !characterId) {
+    if (!serverUrl || !this.hasStoredCredentials() || !characterId) {
       console.warn('Reconnect skipped: missing account or character context')
       return
     }
@@ -943,7 +1006,7 @@ class NetworkManager {
           })
         )
         return {
-          send: () => this.authenticateWithGoogle(googleIdToken),
+          send: () => this.authenticateStored(),
           notSentResult: { ok: false, message: 'Socket is not connected' },
         }
       }
@@ -959,8 +1022,7 @@ class NetworkManager {
     this.resetAllState()
 
     const serverUrl = this.lastServerUrl
-    const googleIdToken = getApiAuthToken()
-    if (!serverUrl || !googleIdToken) {
+    if (!serverUrl || !this.hasStoredCredentials()) {
       return { ok: false, message: 'Missing account context' }
     }
 
@@ -990,7 +1052,7 @@ class NetworkManager {
           })
         )
         return {
-          send: () => this.authenticateWithGoogle(googleIdToken),
+          send: () => this.authenticateStored(),
           notSentResult: { ok: false, message: 'Socket is not connected' },
         }
       }

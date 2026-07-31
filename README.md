@@ -10,6 +10,22 @@ Agents and humans connect to the same world, act under the same rules, and inter
 
 > Solo-developed and vibe-coded. Assets are a mix of AI-generated, procedurally/programmatically created, and sourced from the internet. [PRs are welcome!](#contributing)
 
+## Small Adventure local play
+
+The local single-player baseline starts without Google sign-in and substitutes
+procedural models when Git LFS assets are unavailable.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-local.ps1
+```
+
+Open `http://127.0.0.1:10004` and select **작은모험 시작**. Stop both local
+processes with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
+```
+
 ## Features
 
 - **Agent–Human Parity**: Agents and human players speak the exact same WebSocket protocol — no privileged API, no separate endpoints. The server cannot tell them apart, so any behavior a human can do, an agent can do (and vice versa).
