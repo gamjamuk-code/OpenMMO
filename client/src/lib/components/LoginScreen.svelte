@@ -25,6 +25,16 @@
   const localPlayEnabled =
     import.meta.env.DEV || import.meta.env.VITE_LOCAL_PLAY === '1'
 
+  function getLocalProfileId(): string {
+    const key = 'openmmo-local-profile-id'
+    const existing = sessionStorage.getItem(key)
+    if (existing) return existing
+
+    const profileId = crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+    sessionStorage.setItem(key, profileId)
+    return profileId
+  }
+
   function loadGsiScript(): Promise<void> {
     if (window.google?.accounts?.id) return Promise.resolve()
     return new Promise((resolve, reject) => {
@@ -67,7 +77,10 @@
     errorMessage = ''
     isConnecting = true
     try {
-      const result = await onLocalLogin(getDefaultServerUrl(), 'solo')
+      const result = await onLocalLogin(
+        getDefaultServerUrl(),
+        getLocalProfileId()
+      )
       if (!result.ok) {
         errorMessage = result.message ?? 'Failed to start local game'
       }

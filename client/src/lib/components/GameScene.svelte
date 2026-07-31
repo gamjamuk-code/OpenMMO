@@ -158,6 +158,7 @@
   let placeholderShadowLight = $state<THREE.PointLight | undefined>(undefined)
   let terrainMeshes = $state<(THREE.Mesh | undefined)[]>([])
   let terrainGroup = $state<THREE.Group | undefined>(undefined)
+  let localGroundMesh = $state<THREE.Mesh | undefined>(undefined)
   let syncTileMeshes = $state<() => void>(() => {})
   let terrainGeometry = $state<THREE.BufferGeometry | null>(null)
   let terrainTiles = $state<TerrainTile[]>([])
@@ -1074,6 +1075,7 @@
 
 {#if localPlayMode}
   <T.Mesh
+    bind:ref={localGroundMesh}
     position={[
       currentPlayer?.position.x ?? 0,
       0.01,
@@ -1199,6 +1201,8 @@
     {chatBubbles}
     {currentPlayerState}
     {terrainMeshes}
+    {localGroundMesh}
+    {localPlayMode}
     housingGroup={housingLayerRef?.getGroup() ?? null}
     dungeonGroup={dungeonLayerRef?.getFloorGroup() ?? null}
     doorMeshes={[
