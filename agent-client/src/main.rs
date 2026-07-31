@@ -387,6 +387,7 @@ pub fn msg_name(msg: &onlinerpg_shared::ServerMessage) -> &'static str {
         ServerMessage::SystemMessage { .. } => "SystemMessage",
         ServerMessage::GameState { .. } => "GameState",
         ServerMessage::GameTimeSync { .. } => "GameTimeSync",
+        ServerMessage::SaveCompleted { .. } => "SaveCompleted",
         ServerMessage::MonsterSpawned { .. } => "MonsterSpawned",
         ServerMessage::MonsterMoved { .. } => "MonsterMoved",
         ServerMessage::MonsterRemoved { .. } => "MonsterRemoved",

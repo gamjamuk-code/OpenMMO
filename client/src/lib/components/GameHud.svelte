@@ -20,6 +20,7 @@
   import RespawnDialog from './RespawnDialog.svelte'
   import WorldMapDialog from './WorldMapDialog.svelte'
   import ServerNotice from './ServerNotice.svelte'
+  import LocalSaveIndicator from './LocalSaveIndicator.svelte'
   import {
     mapEditorMode,
     worldMapVisible,
@@ -70,6 +71,7 @@
   <FPSCounter />
   <WavePhaseDebug />
   <GameTimeWidget />
+  <LocalSaveIndicator />
   <DragGhost />
   <CelestialDebugDialog />
   {#if $mapEditorMode}

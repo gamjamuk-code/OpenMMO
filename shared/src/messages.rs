@@ -524,6 +524,11 @@ pub enum ServerMessage {
         datetime: GameDateTime,
         is_night: bool,
     },
+    /// Confirms that the server committed this player's dirty state to its
+    /// persistent store. Delivered only to the affected player.
+    SaveCompleted {
+        saved_at_ms: u64,
+    },
     MonsterSpawned {
         monster: Monster,
     },

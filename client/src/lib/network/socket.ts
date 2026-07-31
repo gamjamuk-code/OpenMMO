@@ -97,6 +97,7 @@ class NetworkManager {
   readonly kicked = createEvent<(reason: string) => void>()
   readonly interactionRejected = createEvent<(reason: string) => void>()
   readonly positionCorrected = createEvent<(c: PositionCorrection) => void>()
+  readonly saveCompleted = createEvent<(savedAtMs: number) => void>()
 
   constructor() {
     // Only a fully authenticated connection clears the counter; a socket that
@@ -122,6 +123,7 @@ class NetworkManager {
       playerRespawned: this.playerRespawned,
       interactionRejected: this.interactionRejected,
       positionCorrected: this.positionCorrected,
+      saveCompleted: this.saveCompleted,
     }
   }
 
