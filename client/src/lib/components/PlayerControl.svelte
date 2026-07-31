@@ -112,6 +112,7 @@
     onStateChange: (state: PlayerState) => void
     camera: THREE.Camera
     heightManager: TerrainHeightManager
+    localPlayMode?: boolean
     groundMeshes: THREE.Object3D[]
     groundItemMeshes: THREE.Object3D[]
     monsterMeshes: THREE.Group[]
@@ -128,6 +129,7 @@
     onStateChange,
     camera,
     heightManager,
+    localPlayMode = false,
     groundMeshes,
     groundItemMeshes,
     monsterMeshes,
@@ -143,6 +145,7 @@
    *  break it — comfortably inside the layer's break trigger and the server's
    *  range, and clear of the prop's solid cell. */
   const PROP_APPROACH_STOP = 1.6
+  const LOCAL_PLAY_MOVE_TARGET_LIMIT = 12
 
   let floorOffset = 0
   playerFloorOffset.subscribe((v) => (floorOffset = v))
@@ -924,20 +927,42 @@
     // that is the shaft's keyed (lower) floor (see currentPassabilityFloor /
     // dungeonManager.startFloorAt), which differs from the clicked room's floor, so
     // the search traverses the stairs instead of being confined to one floor.
+    const dx = clickPosition.x - (currentPlayer?.position.x ?? clickPosition.x)
+    const dz = clickPosition.z - (currentPlayer?.position.z ?? clickPosition.z)
+    const distance = Math.hypot(dx, dz)
+    const localTarget =
+      localPlayMode && distance > LOCAL_PLAY_MOVE_TARGET_LIMIT
+        ? {
+            x:
+              (currentPlayer?.position.x ?? clickPosition.x) +
+              (dx / distance) * LOCAL_PLAY_MOVE_TARGET_LIMIT,
+            y: currentPlayer?.position.y ?? clickPosition.y,
+            z:
+              (currentPlayer?.position.z ?? clickPosition.z) +
+              (dz / distance) * LOCAL_PLAY_MOVE_TARGET_LIMIT,
+          }
+        : clickPosition
+
     runMoveRequest({
-      clickPosition,
+      clickPosition: localTarget,
       pickupAfterArrival,
       currentPlayer,
       interactionExit: getInteractionExitKind(playerState),
       isMoving: isMovingNow(),
       hasKeyboardInput: inputHandler.hasKeysPressed,
       currentFloor: currentPassabilityFloor(),
-      getFloorAt: getFloorAtForClick,
-      findPath,
-      waypointHeight,
+      getFloorAt: localPlayMode ? () => 0 : getFloorAtForClick,
+      findPath: localPlayMode
+        ? (_startX, _startZ, _startFloor, goalX, goalZ, goalFloor) => ({
+            waypoints: [{ x: goalX, z: goalZ, floor: goalFloor }],
+          })
+        : findPath,
+      waypointHeight: localPlayMode
+        ? () => currentPlayer?.position.y ?? 0
+        : waypointHeight,
       sendPlayerMove,
       actions: createMoveRequestActions(
-        clickPosition,
+        localTarget,
         pickupAfterArrival,
         options
       ),

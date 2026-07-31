@@ -158,6 +158,7 @@
   let placeholderShadowLight = $state<THREE.PointLight | undefined>(undefined)
   let terrainMeshes = $state<(THREE.Mesh | undefined)[]>([])
   let terrainGroup = $state<THREE.Group | undefined>(undefined)
+  let localGroundMesh = $state<THREE.Mesh | undefined>(undefined)
   let syncTileMeshes = $state<() => void>(() => {})
   let terrainGeometry = $state<THREE.BufferGeometry | null>(null)
   let terrainTiles = $state<TerrainTile[]>([])
@@ -343,6 +344,7 @@
   })
 
   const sceneLighting = createSceneLightingController()
+  const localPlayMode = import.meta.env.VITE_LOCAL_PLAY === '1'
 
   // Underground render mode: hide the overworld while in a dungeon.
   // Visibility toggle only — never unmount (avoids pipeline recompiles).
@@ -1071,20 +1073,43 @@
   />
 {/if}
 
-<GameSceneTerrainLayer
-  {terrainGeometry}
-  {terrainTiles}
-  bind:terrainMeshes
-  bind:terrainGroup
-  bind:syncTileMeshes
-  heightManager={terrainHeightManager}
-  splatManager={terrainSplatManager}
-  terrainMaterialPrecompilePoolSize={graphicsPreset.terrainMaterialPrecompilePoolSize}
-  {renderer}
-  {camera}
-/>
+{#if localPlayMode}
+  <T.Mesh
+    bind:ref={localGroundMesh}
+    position={[
+      currentPlayer?.position.x ?? 0,
+      0.01,
+      currentPlayer?.position.z ?? 0,
+    ]}
+    rotation.x={-Math.PI / 2}
+  >
+    <T.PlaneGeometry args={[512, 512]} />
+    <T.MeshBasicMaterial color="#497a44" />
+  </T.Mesh>
+  <T.GridHelper
+    args={[512, 64, '#b9d69f', '#355532']}
+    position={[
+      currentPlayer?.position.x ?? 0,
+      0.025,
+      currentPlayer?.position.z ?? 0,
+    ]}
+  />
+{:else}
+  <GameSceneTerrainLayer
+    {terrainGeometry}
+    {terrainTiles}
+    bind:terrainMeshes
+    bind:terrainGroup
+    bind:syncTileMeshes
+    heightManager={terrainHeightManager}
+    splatManager={terrainSplatManager}
+    terrainMaterialPrecompilePoolSize={graphicsPreset.terrainMaterialPrecompilePoolSize}
+    {renderer}
+    {camera}
+  />
+{/if}
 
-{#if graphicsPreset.enableHousingLayer}
+{#if graphicsPreset.enableHousingLayer && !localPlayMode}
   <GameSceneHousingLayer
     bind:this={housingLayerRef}
     playerPosition={currentPlayer?.position ?? null}
@@ -1097,7 +1122,7 @@
     playerControl?.swingAndBreakProp(entranceId, depth, propId, x, z)}
 />
 
-{#if graphicsPreset.enableGrassLayer}
+{#if graphicsPreset.enableGrassLayer && !localPlayMode}
   <GameSceneGrassLayer
     bind:this={grassLayerRef}
     {terrainTiles}
@@ -1107,7 +1132,7 @@
   />
 {/if}
 
-{#if graphicsPreset.enableTreeLayer}
+{#if graphicsPreset.enableTreeLayer && !localPlayMode}
   <GameSceneTreeLayer
     bind:this={treeLayerRef}
     {terrainTiles}
@@ -1125,7 +1150,7 @@
   />
 {/if}
 
-{#if graphicsPreset.enableWaterLayer}
+{#if graphicsPreset.enableWaterLayer && !localPlayMode}
   <GameSceneWaterFieldLayer
     bind:this={waterLayerRef}
     {terrainTiles}
@@ -1176,6 +1201,8 @@
     {chatBubbles}
     {currentPlayerState}
     {terrainMeshes}
+    {localGroundMesh}
+    {localPlayMode}
     housingGroup={housingLayerRef?.getGroup() ?? null}
     dungeonGroup={dungeonLayerRef?.getFloorGroup() ?? null}
     doorMeshes={[

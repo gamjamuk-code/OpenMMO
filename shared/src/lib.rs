@@ -35,7 +35,8 @@ pub const NPC_TOKEN_PATH_FROM_ROOT: &str = "data/npc_token";
 /// v8: fishing struggle rounds replaced by continuous FishingFight beats.
 /// v9: `Player.main_hand` + PlayerMainHandChanged equipment broadcast.
 /// v10: party (PartyInvite/PartyRespond/PartyLeave, PartyState snapshots).
-pub const PROTOCOL_VERSION: u32 = 10;
+/// v11: loopback-only local profile authentication.
+pub const PROTOCOL_VERSION: u32 = 11;
 
 /// WebSocket close code sent when the handshake is refused (wrong protocol
 /// version, or traffic before `ClientInfo`). Lives outside the serialized
@@ -113,6 +114,19 @@ mod tests {
         let bytes = serialize_client_msg(&msg).unwrap();
         let decoded = deserialize_client_msg(&bytes).unwrap();
         assert!(matches!(decoded, ClientMessage::RequestRespawn));
+    }
+
+    #[test]
+    fn roundtrip_local_auth_message() {
+        let msg = ClientMessage::AuthenticateLocal {
+            profile_id: "solo".to_string(),
+        };
+        let bytes = serialize_client_msg(&msg).unwrap();
+        let decoded = deserialize_client_msg(&bytes).unwrap();
+        assert!(matches!(
+            decoded,
+            ClientMessage::AuthenticateLocal { profile_id } if profile_id == "solo"
+        ));
     }
 
     #[test]

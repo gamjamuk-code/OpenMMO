@@ -25,6 +25,7 @@ const RENAMED_ITEM_IDS: &[(&str, &str)] = &[
 
 /// Reserved account-name prefix for headless NPC/bot accounts.
 pub const NPC_ACCOUNT_PREFIX: &str = "npc_";
+pub const LOCAL_ACCOUNT_PREFIX: &str = "local_";
 
 const MAX_NAME_CHARS: usize = 32;
 
@@ -618,6 +619,39 @@ impl AuthService {
         ))
     }
 
+    pub fn login_local(&self, profile_id: &str) -> Result<String, AuthError> {
+        let profile_id = profile_id.trim();
+        let account_name = format!("{LOCAL_ACCOUNT_PREFIX}{profile_id}");
+        if profile_id.is_empty() || !valid_name(&account_name) {
+            return Err(AuthError::InvalidInput(
+                "Local profile id is too long or contains invalid characters",
+            ));
+        }
+
+        let conn = self.open_connection()?;
+        let existing_sub: Option<Option<String>> = conn
+            .query_row(
+                "SELECT google_sub FROM accounts WHERE player_name = ?1",
+                params![account_name],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        match existing_sub {
+            Some(None) => Ok(account_name),
+            Some(Some(_)) => Err(AuthError::InvalidInput(
+                "Local profile name belongs to an online account",
+            )),
+            None => {
+                conn.execute(
+                    "INSERT INTO accounts (player_name) VALUES (?1)",
+                    params![account_name],
+                )?;
+                Ok(account_name)
+            }
+        }
+    }
+
     /// Log in a headless NPC account (token already checked by the caller),
     /// creating it on first use. Returns the canonical (trimmed) name.
     ///
@@ -1056,6 +1090,21 @@ impl AuthService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_login_is_stable_and_separate_from_google_accounts() {
+        let db_path =
+            std::env::temp_dir().join(format!("onlinerpg_auth_local_{}.db", uuid::Uuid::new_v4()));
+        let auth = AuthService::new(db_path).unwrap();
+
+        assert_eq!(auth.login_local("solo").unwrap(), "local_solo");
+        assert_eq!(auth.login_local("solo").unwrap(), "local_solo");
+        assert!(auth.login_local("").is_err());
+        assert!(auth.login_local(&"x".repeat(32)).is_err());
+
+        let online = auth.login_google("local-subject").unwrap();
+        assert_ne!(online, "local_solo");
+    }
 
     #[test]
     fn npc_login_enforces_prefix_and_google_separation() {

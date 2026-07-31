@@ -1,5 +1,13 @@
 # Character Assets
 
+## Original adventure knight (local playable baseline)
+
+- File: `client/public/models/characters/knight.glb`
+- Source: original procedural low-poly model authored in this repository
+- License: CC0-1.0
+- Generated: 2026-07-31 with `tools/generate-original-adventure-assets.mjs`
+- Includes: idle, walk, jog, run, jump, five slash clips, four attack clips, and death.
+
 ## Human
 
 - https://sketchfab.com/3d-models/blake-slim-walk-c4d-c076264ca7394357bf3f17837edd72c9 — **[미사용]** 캐릭터 미사용; 걷기 애니는 Mixamo 사용

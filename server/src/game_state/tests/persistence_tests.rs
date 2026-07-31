@@ -81,6 +81,46 @@ async fn dirty_save_is_retried_after_failure() {
     );
 }
 
+#[tokio::test]
+async fn shutdown_snapshot_persists_player_and_world_time_together() {
+    let auth = make_test_auth("shutdown_snapshot");
+    let account = auth.login_npc("npc_shutdown_snapshot").unwrap();
+    let record = create_test_character(&auth, &account, "SnapshotKnight");
+    let game_state = make_test_game_state("shutdown_snapshot");
+    let player_id = pid("shutdown_snapshot");
+    let mut player = make_player("shutdown_snapshot", 42.0, -17.0);
+    player.name = record.name.clone();
+    player.rotation = 1.25;
+    player.floor_level = 2;
+    player.health = 7;
+    game_state.add_player(player).await;
+    game_state
+        .register_player_character(
+            &player_id,
+            record.id,
+            record.xp,
+            attrs_with_cha(12),
+            record.gold,
+        )
+        .await;
+    let saved_time = game_state.debug_set_time(13, 30);
+
+    game_state.persist_shutdown_snapshot(&auth).await;
+
+    let saved_character = auth.get_character_for_account(&account, record.id).unwrap();
+    assert_eq!(saved_character.last_x, 42.0);
+    assert_eq!(saved_character.last_z, -17.0);
+    assert_eq!(saved_character.last_rotation, 1.25);
+    assert_eq!(saved_character.floor_level, 2);
+    assert_eq!(saved_character.health, Some(7));
+    let restored_time = auth.load_world_time().unwrap().unwrap();
+    assert_eq!(restored_time.year, saved_time.year);
+    assert_eq!(restored_time.month, saved_time.month);
+    assert_eq!(restored_time.day, saved_time.day);
+    assert_eq!(restored_time.hour, saved_time.hour);
+    assert_eq!(restored_time.minute, saved_time.minute);
+}
+
 // F-015: session replacement (kick) must flush the departing session's
 // inventory to the DB before a replacement login can load it. Otherwise the
 // old async disconnect-save races the new session's load, letting a dropped

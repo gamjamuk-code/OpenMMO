@@ -205,6 +205,7 @@ export type MessageEvents = {
   playerRespawned: NetworkEvent<(playerId: number) => void>
   interactionRejected: NetworkEvent<(reason: string) => void>
   positionCorrected: NetworkEvent<(c: PositionCorrection) => void>
+  saveCompleted: NetworkEvent<(savedAtMs: number) => void>
 }
 
 function isSelfPlayer(playerId: number): boolean {
@@ -537,6 +538,11 @@ export function handleServerMessage(
         minute: data.datetime.minute,
         isNight: data.is_night,
       })
+      break
+    }
+
+    case 'SaveCompleted': {
+      events.saveCompleted.emit(data.saved_at_ms)
       break
     }
 

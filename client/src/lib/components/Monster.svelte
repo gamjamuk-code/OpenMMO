@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { T, useLoader } from '@threlte/core'
+  import { T } from '@threlte/core'
   import TextLabel from './TextLabel.svelte'
-  import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+  import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
   import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
   import * as THREE from 'three'
   import { get } from 'svelte/store'
@@ -13,6 +13,7 @@
   import { getMonsterDef } from '../data/monsterDefs'
   import { getItemDef } from '../data/itemDefs'
   import { computeCorpseGroundOffset } from '../utils/characterAnimationUtils'
+  import { loadGLB } from '../utils/gltfCache'
 
   interface Props {
     position: { x: number; y: number; z: number }
@@ -44,7 +45,10 @@
   // hand weapon are resolved once at init from the initial type, not reactively.
   const initialDef = untrack(() => getMonsterDef(type))
   const initialModel = initialDef?.model ?? 'monsters/scp939.glb'
-  const gltf = useLoader(GLTFLoader).load(`/models/${initialModel}`)
+  let gltf = $state<GLTF | null>(null)
+  void loadGLB(`/models/${initialModel}`).then((loaded) => {
+    gltf = loaded
+  })
 
   // Optional hand weapon, attached to a skeleton bone.
   const initialWeapon = initialDef?.weapon
@@ -52,9 +56,12 @@
   const initialWeaponModel = initialWeapon
     ? (getItemDef(initialWeapon)?.worldModel ?? initialWeapon)
     : undefined
-  const weaponGltf = initialWeaponModel
-    ? useLoader(GLTFLoader).load(`/models/${initialWeaponModel}`)
-    : undefined
+  let weaponGltf = $state<GLTF | null>(null)
+  if (initialWeaponModel) {
+    void loadGLB(`/models/${initialWeaponModel}`).then((loaded) => {
+      weaponGltf = loaded
+    })
+  }
 
   // Weapon grip transform relative to the attach bone, tuned by eye.
   const WEAPON_OFFSET = new THREE.Vector3(0, 0, 0)
@@ -118,7 +125,7 @@
   }
 
   function playAnimation(forceRestart = false) {
-    if (!mixer || !$gltf) return
+    if (!mixer || !gltf) return
 
     let clipName = def?.animIdle ?? 'Idle'
     if (monsterState === 'walk') clipName = def?.animWalk ?? 'Walk'
@@ -135,7 +142,7 @@
         : (def?.animDie ?? 'Die')
     }
 
-    const clip = $gltf.animations.find((c) => c.name === clipName)
+    const clip = gltf.animations.find((c) => c.name === clipName)
 
     if (clip) {
       const newAction = mixer.clipAction(clip)
@@ -186,8 +193,8 @@
       if (monsterState === 'hit') {
         onHitFinished?.()
       }
-      if (!currentAction && $gltf.animations.length > 0) {
-        const firstClip = $gltf.animations[0]
+      if (!currentAction && gltf.animations.length > 0) {
+        const firstClip = gltf.animations[0]
         const newAction = mixer.clipAction(firstClip)
         newAction.play()
         currentAction = newAction
@@ -272,10 +279,10 @@
   }
 
   $effect(() => {
-    if ($gltf) {
+    if (gltf) {
       // Clone the model for this instance
       if (!model) {
-        const clonedScene = SkeletonUtils.clone($gltf.scene) as THREE.Group
+        const clonedScene = SkeletonUtils.clone(gltf.scene) as THREE.Group
 
         // Enable shadows on all meshes
         clonedScene.traverse((child) => {
@@ -335,7 +342,7 @@
       !initialWeapon ||
       !initialWeaponBone ||
       !weaponGltf ||
-      !$weaponGltf
+      !weaponGltf
     )
       return
 
@@ -349,7 +356,7 @@
       return
     }
 
-    weaponObject = $weaponGltf.scene.clone(true)
+    weaponObject = weaponGltf.scene.clone(true)
     weaponObject.position.copy(WEAPON_OFFSET)
     weaponObject.rotation.copy(WEAPON_ROTATION)
     weaponObject.scale.setScalar(WEAPON_SCALE)

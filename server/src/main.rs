@@ -181,6 +181,10 @@ struct Args {
     #[arg(long, env = "GOOGLE_CLIENT_ID")]
     google_client_id: Option<String>,
 
+    /// Allow passwordless local profiles from loopback connections.
+    #[arg(long, default_value_t = false)]
+    allow_local_auth: bool,
+
     /// Google OAuth client ID for headless sign-in (agent-client's device
     /// flow). Separate client, so its tokens carry a different `aud`.
     #[arg(long, env = "GOOGLE_CLI_CLIENT_ID")]
@@ -289,6 +293,7 @@ async fn main() {
     let auth_ctx = Arc::new(AuthContext {
         google,
         npc_token,
+        allow_local_auth: args.allow_local_auth,
         admin_emails,
     });
     let initial_game_time = match auth_service.load_world_time() {

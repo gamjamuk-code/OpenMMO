@@ -58,6 +58,8 @@
     chatBubbles: Map<number, ChatBubble>
     currentPlayerState: PlayerState
     terrainMeshes: (THREE.Mesh | undefined)[]
+    localGroundMesh?: THREE.Mesh | null
+    localPlayMode?: boolean
     housingGroup: THREE.Group | null
     dungeonGroup: THREE.Group | null
     doorMeshes: THREE.Object3D[]
@@ -95,6 +97,8 @@
     chatBubbles,
     currentPlayerState,
     terrainMeshes,
+    localGroundMesh = null,
+    localPlayMode = false,
     housingGroup,
     dungeonGroup,
     doorMeshes,
@@ -400,9 +404,11 @@
     {onStateChange}
     {camera}
     {heightManager}
+    {localPlayMode}
     groundMeshes={localDungeonDepth >= 1 && dungeonGroup
       ? [dungeonGroup]
       : [
+          ...(localGroundMesh ? [localGroundMesh] : []),
           ...(terrainMeshes.filter(
             (mesh) => mesh !== undefined
           ) as THREE.Mesh[]),

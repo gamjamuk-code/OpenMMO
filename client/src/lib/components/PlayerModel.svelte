@@ -632,6 +632,12 @@
       const { clonedScene: cloned, modelRoot: newModelRoot } =
         createCharacterModelRoot(activeGltf.scene)
 
+      if (activeGltf.userData?.placeholderAsset) {
+        clonedScene = cloned
+        modelRoot = newModelRoot
+        return
+      }
+
       // Plant the soles on the floor. Measured once here in the bind pose
       // (deterministic, both feet down) instead of on the first animation
       // frame — that earlier approach sampled a randomly-picked idle clip, so
@@ -642,6 +648,20 @@
       const baseAnimations = getGltfAnimations(activeGltf)
       const locomotionAnimations = getGltfAnimations(locomotionGltfData)
       const combatMeleeAnimations = getGltfAnimations(combatMeleeGltfData)
+
+      if (activeGltf.scene.userData.originalAdventureRig) {
+        validAnimations = Object.values(AnimationName)
+          .map((name) => baseAnimations.find((clip) => clip.name === name))
+          .filter((clip): clip is THREE.AnimationClip => clip !== undefined)
+        mixer = new THREE.AnimationMixer(newModelRoot)
+        onAttackDuration?.(
+          validAnimations[AnimationIndex.SLASH1]?.duration ?? 0.72
+        )
+        clonedScene = cloned
+        modelRoot = newModelRoot
+        playAnimationForState()
+        return
+      }
 
       console.log(`Found ${baseAnimations.length} base animation clips`)
       console.log(

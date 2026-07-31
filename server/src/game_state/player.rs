@@ -406,6 +406,10 @@ impl super::GameState {
             return;
         }
 
+        let mut saved_player_ids = dirty_player_ids.clone();
+        saved_player_ids.extend(dirty_inventory_ids.iter().copied());
+        saved_player_ids.extend(dirty_skill_ids.iter().copied());
+
         let character_count = dirty_states.len();
         let inventory_count = dirty_inventories.len();
         let auth = auth.clone();
@@ -425,6 +429,13 @@ impl super::GameState {
             self.restore_dirty_players(dirty_player_ids).await;
             self.restore_dirty_inventories(dirty_inventory_ids).await;
             self.restore_dirty_skills(dirty_skill_ids).await;
+            return;
+        }
+
+        let saved_at_ms = Self::now_ms();
+        for player_id in saved_player_ids {
+            self.send_direct_message(&player_id, ServerMessage::SaveCompleted { saved_at_ms })
+                .await;
         }
     }
 
