@@ -1,5 +1,13 @@
 # Monster Assets
 
+## Original adventure slime (goblin slot)
+
+- File: `client/public/models/monsters/goblin.glb`
+- Source: original procedural low-poly model authored in this repository
+- License: CC0-1.0
+- Generated: 2026-07-31 with `tools/generate-original-adventure-assets.mjs`
+- Includes: idle, walk, run, attack, hit, and death clips matching the goblin data contract.
+
 ## Monster
 
 - SCP939 https://sketchfab.com/3d-models/scp939-79a749a5073b453d9d85875797bf45d7
